@@ -1,53 +1,70 @@
-# SkillBridge IT – Microservices (Spring Boot + Spring Cloud + Docker)
+# SkillBridge IT: Training Management System
 
-Running Project – Advanced Software Engineering (ICTS 6302), Islamic University of Gaza.
+A microservices-based practical IT training management platform built with **Java 17**, **Spring Boot 3.3.4**, **Spring Cloud 2023.0.3**, **Spring Data JPA**, **PostgreSQL 16**, **Maven**, and **Docker**.
 
-## Architecture
-| Component | Port | Role |
-|---|---|---|
-| discovery-server | 8761 | Eureka service registry |
-| config-server | 8888 | Spring Cloud Config (native, `configurations/*.yml`) |
-| api-gateway | 8080 | Spring Cloud Gateway – single entry point |
-| user-service | 8081 | Users (trainee / advisor / admin), login – `user_db` |
-| program-service | 8082 | Training fields & programs – `program_db` |
-| application-service | 8083 | Trainee / advisor applications – `application_db` |
-| assignment-service | 8084 | Assignments, submissions, grades – `assignment_db` |
-| meeting-service | 8085 | Meeting requests with conflict check – `meeting_db` |
-| notification-service | 8086 | Notifications & (simulated) e-mails – `notification_db` |
+- **Course:** Advanced Software Engineering (`ICTS 6302`) — Master Program, Faculty of Information Technology, Islamic University of Gaza (1st Semester 2026/2027)
+- **Student:** Ameera Nimer Alanqar (`220252245`)
+- **Instructor:** Dr. Abdelkareem Alashqar
 
-Every business service owns its own PostgreSQL database (database-per-service) and talks to
-other services only through REST using a `@LoadBalanced RestTemplate` resolved by Eureka.
+---
 
-## Run with Docker Desktop
-```bash
-docker compose up --build
-```
-Open Eureka: http://localhost:8761 — all calls go through the gateway: http://localhost:8080
+## Architecture Overview
 
-Seeded users (password `123456`): mohammad@skillbridge.it (ADMIN), sara@skillbridge.it (ADVISOR, id 2), ahmad@skillbridge.it (TRAINEE, id 3).
+SkillBridge IT is decomposed by business capability into **six core domain microservices** supported by **three infrastructure services**:
 
-## Try it (through the gateway)
-```bash
-# login
-curl -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' -d '{"email":"ahmad@skillbridge.it","password":"123456"}'
-# create field + program (program-service calls user-service to verify the advisor)
-curl -X POST localhost:8080/api/fields -H 'Content-Type: application/json' -d '{"name":"Web Development"}'
-curl -X POST localhost:8080/api/programs -H 'Content-Type: application/json' -d '{"title":"Spring Boot Bootcamp","fieldId":1,"advisorId":2,"capacity":20}'
-# trainee applies (application-service calls user-service + program-service)
-curl -X POST localhost:8080/api/applications -H 'Content-Type: application/json' -d '{"applicantType":"TRAINEE","applicantId":3,"programId":1,"skills":"Java"}'
-curl localhost:8080/api/applications/1/details
-curl -X PUT localhost:8080/api/applications/1/decision -H 'Content-Type: application/json' -d '{"status":"ACCEPTED"}'
-# meeting request with conflict check
-curl -X POST localhost:8080/api/meetings -H 'Content-Type: application/json' -d '{"traineeId":3,"advisorId":2,"topic":"Career advice","startTime":"2027-01-10T10:00:00","durationMinutes":30}'
-curl -X PUT localhost:8080/api/meetings/1/decision -H 'Content-Type: application/json' -d '{"status":"ACCEPTED"}'
-# assignment: create, publish, submit, grade
-curl -X POST localhost:8080/api/assignments -H 'Content-Type: application/json' -d '{"programId":1,"advisorId":2,"title":"REST API","openAt":"2026-01-01T00:00:00","dueAt":"2027-12-31T23:59:00"}'
-curl -X PUT localhost:8080/api/assignments/1/publish
-curl -X POST localhost:8080/api/submissions -H 'Content-Type: application/json' -d '{"assignmentId":1,"traineeId":3,"solutionUrl":"https://github.com/ahmad/rest"}'
-curl -X PUT localhost:8080/api/submissions/1/grade -H 'Content-Type: application/json' -d '{"grade":92,"feedback":"Great work"}'
-curl localhost:8080/api/notifications/user/3
-```
+- **API Gateway (`8080`):** Single entry point with path-based routing (`lb://service-name`) and load balancing.
+- **Discovery Server (`8761`):** Spring Cloud Netflix Eureka Server for service registration and discovery.
+- **Config Server (`8888`):** Spring Cloud Config Server providing centralized configuration (`application.yml` shared properties + per-service configuration files).
 
-## Run locally without Docker
-Start PostgreSQL with the databases in `docker/init-databases.sql`, then start in order:
-discovery-server → config-server → the six services → api-gateway (`mvn spring-boot:run` in each folder).
+Each microservice owns a private PostgreSQL database (**Database-per-Service** pattern) and communicates synchronously with other services via `@LoadBalanced RestTemplate` resolved through Eureka.
+
+---
+
+## Microservices & Databases
+
+| Component | Port | Database / Notes | Core Responsibilities |
+| :--- | :---: | :--- | :--- |
+| `api-gateway` | `8080` | Spring Cloud Gateway | Single entry point, path-based routing to `lb://service-name`, load balancing |
+| `discovery-server` | `8761` | Eureka Registry | Service registration and discovery across all microservices |
+| `config-server` | `8888` | Native Config Repo | Shared `application.yml` and per-service YAML configurations |
+| `user-service` | `8081` | `user_db` (`users`) | Users, roles (`TRAINEE`, `ADVISOR`, `ADMIN`), authentication |
+| `program-service` | `8082` | `program_db` (`training_fields`, `training_programs`) | Training fields, training programs, advisor linking |
+| `application-service` | `8083` | `application_db` (`applications`) | Trainee and advisor applications, decisions, data aggregation |
+| `assignment-service` | `8084` | `assignment_db` (`assignments`, `submissions`) | Assignments, publishing, submissions, grading, feedback |
+| `meeting-service` | `8085` | `meeting_db` (`meetings`) | Meeting requests, schedule conflict check, decisions |
+| `notification-service` | `8086` | `notification_db` (`notifications`) | Notifications and simulated email dispatch |
+| `postgres` | `5432` | PostgreSQL 16 (`init-databases.sql`) | Hosts isolated databases for each microservice |
+
+---
+
+## Gateway Routing Rules
+
+| Path Prefix | Routed To |
+| :--- | :--- |
+| `/api/users/**`, `/api/auth/**` | `lb://user-service` |
+| `/api/fields/**`, `/api/programs/**` | `lb://program-service` |
+| `/api/applications/**` | `lb://application-service` |
+| `/api/assignments/**`, `/api/submissions/**` | `lb://assignment-service` |
+| `/api/meetings/**` | `lb://meeting-service` |
+| `/api/notifications/**` | `lb://notification-service` |
+
+---
+
+## Project Structure
+
+```text
+skillbridge-microservices/
+├── api-gateway/
+├── application-service/
+├── assignment-service/
+├── config-server/
+├── discovery-server/
+├── docker/
+│   └── init-databases.sql
+├── meeting-service/
+├── notification-service/
+├── program-service/
+├── user-service/
+├── .gitignore
+├── docker-compose.yml
+└── README.md
