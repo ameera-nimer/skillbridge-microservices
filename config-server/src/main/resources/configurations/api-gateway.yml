@@ -1,0 +1,28 @@
+server:
+  port: 8080
+spring:
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        - id: user-service
+          uri: lb://user-service
+          predicates: [ "Path=/api/users/**,/api/auth/**" ]
+        - id: program-service
+          uri: lb://program-service
+          predicates: [ "Path=/api/programs/**,/api/fields/**" ]
+        - id: application-service
+          uri: lb://application-service
+          predicates: [ "Path=/api/applications/**" ]
+        - id: assignment-service
+          uri: lb://assignment-service
+          predicates: [ "Path=/api/assignments/**,/api/submissions/**" ]
+        - id: meeting-service
+          uri: lb://meeting-service
+          predicates: [ "Path=/api/meetings/**" ]
+        - id: notification-service
+          uri: lb://notification-service
+          predicates: [ "Path=/api/notifications/**" ]

@@ -1,0 +1,20 @@
+# Shared configuration for every microservice
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  datasource:
+    username: ${DB_USER:skillbridge}
+    password: ${DB_PASSWORD:skillbridge}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

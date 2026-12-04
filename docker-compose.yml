@@ -1,0 +1,124 @@
+x-svc-env: &svc-env
+  CONFIG_URL: http://config-server:8888
+  EUREKA_URL: http://discovery-server:8761/eureka
+  DB_HOST: postgres
+  DB_USER: skillbridge
+  DB_PASSWORD: skillbridge
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    environment:
+      POSTGRES_USER: skillbridge
+      POSTGRES_PASSWORD: skillbridge
+      POSTGRES_DB: postgres
+    volumes:
+      - ./docker/init-databases.sql:/docker-entrypoint-initdb.d/init.sql
+      - pgdata:/var/lib/postgresql/data
+    ports: [ "5432:5432" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U skillbridge" ]
+      interval: 5s
+      retries: 20
+
+  discovery-server:
+    build: ./discovery-server
+    container_name: discovery-server
+    ports: [ "8761:8761" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/8761'" ]
+      interval: 5s
+      retries: 40
+
+  config-server:
+    build: ./config-server
+    container_name: config-server
+    environment:
+      EUREKA_URL: http://discovery-server:8761/eureka
+    depends_on:
+      discovery-server: { condition: service_healthy }
+    ports: [ "8888:8888" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/8888'" ]
+      interval: 5s
+      retries: 40
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    environment: *svc-env
+    depends_on:
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
+    ports: [ "8080:8080" ]
+    restart: on-failure
+
+  user-service:
+    build: ./user-service
+    container_name: user-service
+    environment: *svc-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
+    ports: [ "8081:8081" ]
+    restart: on-failure
+
+  program-service:
+    build: ./program-service
+    container_name: program-service
+    environment: *svc-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
+    ports: [ "8082:8082" ]
+    restart: on-failure
+
+  application-service:
+    build: ./application-service
+    container_name: application-service
+    environment: *svc-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
+    ports: [ "8083:8083" ]
+    restart: on-failure
+
+  assignment-service:
+    build: ./assignment-service
+    container_name: assignment-service
+    environment: *svc-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
+    ports: [ "8084:8084" ]
+    restart: on-failure
+
+  meeting-service:
+    build: ./meeting-service
+    container_name: meeting-service
+    environment: *svc-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
+    ports: [ "8085:8085" ]
+    restart: on-failure
+
+  notification-service:
+    build: ./notification-service
+    container_name: notification-service
+    environment: *svc-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+      discovery-server: { condition: service_healthy }
+    ports: [ "8086:8086" ]
+    restart: on-failure
+
+volumes:
+  pgdata:
